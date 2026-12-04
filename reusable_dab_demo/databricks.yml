@@ -50,6 +50,11 @@ targets:
   # ------------------------------------------------------- staging (WS B) --
   staging:
     mode: production          # no name prefixing; deploy/destroy ask for confirmation
+    # Production best practice: pin an explicit run identity so the job does
+    # not silently run as whoever deployed it. Recommended: a service principal
+    # with the minimum UC/job permissions it needs. Uncomment and set:
+    # run_as:
+    #   service_principal_name: <sp-application-id-uuid>
     workspace:
       # ~/.databrickscfg profile pointing at Workspace B. Create it with:
       #   databricks auth login --host https://<workspace-b-url> --profile workspace-b

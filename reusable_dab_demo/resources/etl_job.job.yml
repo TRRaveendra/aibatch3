@@ -5,6 +5,10 @@ resources:
     etl_daily_job:
       name: "reusable_dab_demo ETL job (${bundle.target})"
       max_concurrent_runs: 1
+      # Optional failure notifications — uncomment and set a recipient:
+      # email_notifications:
+      #   on_failure:
+      #     - you@example.com
       tasks:
         - task_key: daily_aggregate
           # notebook_task requires a real notebook (workspace notebook asset),
@@ -22,6 +26,11 @@ resources:
           # For classic job compute instead, add a job_clusters block using
           # node_type_id: ${var.cluster_node_type_id} and reference it from the
           # task with job_cluster_key.
+          # ---- Task hardening: fail fast instead of hanging, and retry once
+          # on transient failures (e.g. Unity Catalog hiccups). ----------------
+          timeout_seconds: 1800
+          max_retries: 1
+          min_retry_interval_millis: 60000
       schedule:
         quartz_cron_expression: "0 0 6 * * ?"   # daily at 06:00 UTC
         timezone_id: UTC
