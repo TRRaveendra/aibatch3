@@ -1,0 +1,64 @@
+# reusable_dab_demo — one bundle, two workspaces.
+#   dev     = Workspace A (source/dev workspace)
+#   staging = Workspace B (destination/staging workspace)
+# The SAME files deploy to either workspace; only the --target flag changes.
+
+bundle:
+  name: reusable_dab_demo
+
+# Pull in per-resource definitions (jobs, pipelines, dashboards, ...)
+include:
+  - resources/*.yml
+
+# ----------------------------------------------------------------------------
+# Bundle-level variables. Resource configs never hardcode catalog or schema
+# names — everything flows through these variables so the same files work in
+# every workspace.
+#
+# NOTE: workspace HOSTS are intentionally NOT variables. The CLI resolves
+# target authentication BEFORE interpolating variables, so a host like
+# ${var.dev_host} fails with:
+#   Error: cannot resolve bundle auth configuration: the host in the
+#   profile (...) doesn't match the host configured in the bundle (${var.dev_host})
+# Instead, each target below references a named CLI profile in ~/.databrickscfg,
+# which is also the cleanest way to keep hosts/tokens out of the bundle files.
+# ----------------------------------------------------------------------------
+variables:
+  catalog_name:
+    description: "Unity Catalog catalog that holds the demo source and target tables"
+    default: main
+  schema_name:
+    description: "Schema inside catalog_name for the demo tables (overridden per target)"
+    default: dab_demo_dev
+  cluster_node_type_id:
+    description: "Node type to use if you switch the job task from serverless to classic job compute"
+    default: i3.xlarge
+
+targets:
+  # ----------------------------------------------------------- dev (WS A) --
+  dev:
+    default: true
+    mode: development        # resource names get a "[<your-user>]" prefix → safe to redeploy/destroy
+    workspace:
+      # ~/.databrickscfg profile pointing at Workspace A. Create it with:
+      #   databricks auth login --host https://<workspace-a-url> --profile workspace-a
+      profile: workspace-a
+    variables:
+      catalog_name: main
+      schema_name: dab_demo_dev
+
+  # ------------------------------------------------------- staging (WS B) --
+  staging:
+    mode: production          # no name prefixing; deploy/destroy ask for confirmation
+    workspace:
+      # ~/.databrickscfg profile pointing at Workspace B. Create it with:
+      #   databricks auth login --host https://<workspace-b-url> --profile workspace-b
+      profile: workspace-b
+      # Production mode requires an explicit root_path so only one copy of the
+      # bundle is deployed per target. For a team-shared staging workspace, a
+      # fixed non-user path (e.g. /Workspace/Staging/.bundle/${bundle.name})
+      # also works if that location is writable by the deployer.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog_name: main
+      schema_name: dab_demo_staging

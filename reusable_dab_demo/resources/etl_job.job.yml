@@ -1,0 +1,27 @@
+# Job resource for reusable_dab_demo.
+# NOTE: paths inside resources/*.yml are relative to the bundle root, hence ../src/...
+resources:
+  jobs:
+    etl_daily_job:
+      name: "reusable_dab_demo ETL job (${bundle.target})"
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: daily_aggregate
+          # notebook_task requires a real notebook (workspace notebook asset),
+          # not a plain .py file.
+          notebook_task:
+            notebook_path: ../src/etl_notebook.ipynb
+            # Bundle variables flow into the notebook as task parameters —
+            # the notebook reads them with dbutils.widgets.get(...).
+            base_parameters:
+              catalog: ${var.catalog_name}
+              schema: ${var.schema_name}
+          # Serverless job compute: for a notebook task, simply OMIT any
+          # cluster/compute config — the task runs on serverless compute for
+          # workflows (no cluster, spark version, or node type needed).
+          # For classic job compute instead, add a job_clusters block using
+          # node_type_id: ${var.cluster_node_type_id} and reference it from the
+          # task with job_cluster_key.
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"   # daily at 06:00 UTC
+        timezone_id: UTC
